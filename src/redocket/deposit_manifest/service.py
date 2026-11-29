@@ -8,7 +8,7 @@ from .roster import build_schedule, handover_notes
 
 
 def compile_delivery(
-    *, snapshot, plan, intake, assessment, drift, model, signals, details
+    *, snapshot, plan, intake, assessment, drift, model, signals, details, windows
 ):
     verify(plan)
     states, causes, groups = counts(plan)
@@ -52,6 +52,15 @@ def compile_delivery(
         "model": model,
         "evaluation": assessment.report,
         "evaluation_passed": assessment.test_passed,
+        "return_windows": {
+            "target": windows.target,
+            "unit": UNIT,
+            "shared_radius": windows.shared_radius,
+            "accepted_lines": [
+                group for group, line in windows.lines.items() if line.accepted
+            ],
+            "lines": {group: asdict(line) for group, line in windows.lines.items()},
+        },
         "drift": {
             "checked": drift.assessed,
             "manual_required": drift.blocked,

@@ -11,7 +11,8 @@ from .route_age.service import (
     trace,
 )
 from .return_survival.service import fit, forecast_card
-from .censored_replay.service import backcheck, score_card, split
+from .censored_replay.service import backcheck, score_card, shift_windows, split
+from .censored_replay.windows import window_bounds
 from .lane_population.service import decide, readiness, review, shift_alerts
 from .retrieval_slots.service import (
     allocate,
@@ -41,6 +42,7 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     history = [encode(row, bank) for row in training_snapshot.observations]
     model = fit(history, known_labels(training_snapshot, bounds.train_before - 1))
     assessment = backcheck(signals, intake, bounds, model)
+    windows = shift_windows(signals, intake, bounds, model)
     # 候选只用在快照日已入账的单据，候选结果标签不参与得分。
     ready = [
         item for item in signals if bounds.validate_before <= item.record.day <= as_of
@@ -56,7 +58,18 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
     details = {}
     for signal in ready:
         rules = decide(signal, shifts, assessment.test_passed, history)
+        line = windows.lines[signal.record.group]
+        if not line.accepted:
+            # 本线路窗口未验收：哪怕全场达标也转人工，不占车位。
+            rules = replace(
+                rules,
+                allowed=False,
+                reasons=rules.reasons + line.reasons,
+                source="incumbent",
+            )
         estimate = score_card(model, assessment, signal)
+        lower, upper = window_bounds(windows, signal.record.group, estimate.estimate)
+        estimate = replace(estimate, lower=lower, upper=upper)
         fields = signal.record.reported
         filled = {
             key: (max(lo, 0.0) if key in CRITICAL_FIELDS else (lo + hi) / 2)
@@ -86,6 +99,16 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
             "used_source": rules.source,
             "operational_check": operating,
             "operating_context": local,
+            "return_window": {
+                "lower": lower,
+                "upper": upper,
+                "radius": line.radius,
+                "accepted": line.accepted,
+                "verified_coverage": line.verified_coverage,
+                "replay_samples": line.replay_samples,
+                "replay_returns": line.replay_returns,
+                "reasons": list(line.reasons),
+            },
             "sensitivity": measure_sensitivity(signal, bank, ("age", "collectors")),
         }
     result = allocate(decisions, capacity, as_of)
@@ -96,6 +119,7 @@ def plan(packet=None, *, as_of=DEFAULT_DAY, capacity=DEFAULT_BUDGET):
         assessment=assessment,
         drift=shifts,
         model=forecast_card(model, ready, bank),
+        windows=windows,
         signals={
             "ranges": ranges(ready),
             "reference_coverage": fit_audit(ready, bank),

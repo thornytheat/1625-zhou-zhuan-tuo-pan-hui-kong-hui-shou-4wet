@@ -36,3 +36,24 @@ class ScoreCard:
     prior: float
     lower: float | None
     upper: float | None
+
+
+@dataclass(frozen=True)
+class LineWindow:
+    group: str
+    radius: float | None
+    own_radius: float | None
+    calibration_returns: int
+    replay_samples: int
+    replay_returns: int
+    covered: int
+    verified_coverage: float | None
+    accepted: bool
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class WindowPlan:
+    target: float
+    shared_radius: float | None
+    lines: dict[str, LineWindow]

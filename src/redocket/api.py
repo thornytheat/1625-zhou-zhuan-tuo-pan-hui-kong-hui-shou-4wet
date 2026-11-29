@@ -115,6 +115,14 @@ def summary(capacity: Capacity = DEFAULT_BUDGET):
         "estimator": report["model"]["algorithm"],
         "metric": report["evaluation"]["metric"],
         "holdout": report["evaluation"]["holdout_cases"],
+        "return_windows": {
+            group: {
+                "radius": line["radius"],
+                "verified_coverage": line["verified_coverage"],
+                "accepted": line["accepted"],
+            }
+            for group, line in report["return_windows"]["lines"].items()
+        },
         "report": report["summary"],
         "first_allocations": [
             row for row in report["decisions"] if row["status"] == "allocated"

@@ -9,7 +9,7 @@
 | M1 | pallet_custody | 单据接入与时点裁决 | `src/redocket/pallet_custody/service.py` | `tests/test_pallet_custody.py` |
 | M2 | route_age | 业务特征与时点档案 | `src/redocket/route_age/service.py` | `tests/test_route_age.py` |
 | M3 | return_survival | 训练、估计与基线 | `src/redocket/return_survival/service.py` | `tests/test_return_survival.py` |
-| M4 | censored_replay | 时间回放与核验 | `src/redocket/censored_replay/service.py` | `tests/test_censored_replay.py` |
+| M4 | censored_replay | 时间回放、核验与回空窗口 | `src/redocket/censored_replay/service.py`、`src/redocket/censored_replay/windows.py` | `tests/test_censored_replay.py`、`tests/test_return_windows.py` |
 | M5 | lane_population | 群组偏移与可信分派 | `src/redocket/lane_population/service.py` | `tests/test_lane_population.py` |
 | M6 | retrieval_slots | 业务锁与资源分派 | `src/redocket/retrieval_slots/service.py` | `tests/test_retrieval_slots.py` |
 | M7 | deposit_manifest | 逐单证据与资源守恒 | `src/redocket/deposit_manifest/service.py` | `tests/test_deposit_manifest.py` |
@@ -28,3 +28,7 @@
 | TRAP-44 | 稀疏或常量参考出现越界值时拦住自动分派 | `src/redocket/lane_population/service.py` | `tests/test_lane_population.py::test_constant_distribution_detects_outside` |
 | TRAP-53 | 同批重排仍得到相同证据和决策 | `src/redocket/deposit_manifest/service.py` | `tests/test_deposit_manifest.py::test_report_is_permutation_invariant` |
 | TRAP-54 | 单笔推理与合并调用的结果一致 | `src/redocket/return_survival/service.py` | `tests/test_return_survival.py::test_score_is_batch_invariant` |
+| TRAP-61 | 晚到回执只重算验收，校准段定窗不受影响 | `src/redocket/censored_replay/windows.py` | `tests/test_return_windows.py::test_late_receipt_recomputes_shift_window_consistently` |
+| TRAP-62 | 仍在途回执计入样本但不计窗口内归还 | `src/redocket/censored_replay/windows.py` | `tests/test_return_windows.py::test_censored_receipt_counts_as_sample_but_never_as_covered` |
+| TRAP-63 | 线路覆盖不到八成或无回放凭据转人工、不占车位 | `src/redocket/engine.py` | `tests/test_return_windows.py::test_unverified_line_goes_manual_without_spending` |
+| TRAP-64 | 登记回读沿用试算确认的窗口 | `src/redocket/custody_release/service.py` | `tests/test_return_windows.py::test_registration_readback_keeps_confirmed_windows` |

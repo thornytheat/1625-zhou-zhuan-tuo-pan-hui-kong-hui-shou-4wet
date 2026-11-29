@@ -6,6 +6,7 @@ from ..return_survival.service import score
 from ..settings import METRIC_LABEL, TARGET
 from .contracts import Assessment, Folds, Paired, ScoreCard
 from .evaluation import apply_calibration, calibrate, evaluate, percentile
+from .windows import fit_window_plan
 
 
 def split(as_of):
@@ -30,7 +31,7 @@ def paired(signals, intake, after, before, reference_day, model):
     ]
 
 
-def backcheck(signals, intake, bounds, model):
+def _fold_rows(signals, intake, bounds, model):
     calibration = paired(
         signals,
         intake,
@@ -52,6 +53,11 @@ def backcheck(signals, intake, bounds, model):
         replace(row, predicted=apply_calibration(row.predicted, steps))
         for row in holdout
     ]
+    return calibration, steps, evidence
+
+
+def backcheck(signals, intake, bounds, model):
+    calibration, steps, evidence = _fold_rows(signals, intake, bounds, model)
     radius = (
         None
         if TARGET in {"binary", "anomaly"} or len(calibration) < 16
@@ -79,7 +85,7 @@ def backcheck(signals, intake, bounds, model):
         "overall": overall,
         "groups": {k: evaluate(rows, radius) for k, rows in sorted(grouped.items())},
         "calibration_cases": len(calibration),
-        "holdout_cases": len(holdout),
+        "holdout_cases": len(evidence),
         "holdout_days": [bounds.calibrate_before, bounds.validate_before - 1],
         "label_cutoffs": [
             bounds.train_before - 1,
@@ -113,3 +119,9 @@ def score_card(model, assessment, signal):
     )
     upper = estimate + assessment.radius if assessment.radius is not None else None
     return ScoreCard(signal, estimate, prior, lower, upper)
+
+
+def shift_windows(signals, intake, bounds, model):
+    # 定窗只用校准段，回放段只验收；回执截止口径与回放门限保持一致。
+    calibration, _, evidence = _fold_rows(signals, intake, bounds, model)
+    return fit_window_plan(calibration, evidence)

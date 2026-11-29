@@ -53,6 +53,15 @@ def test_every_module_evidence_and_detail_are_reachable(handler):
     assert handler.get("/api/decisions/INVALID-TEMP").status_code == 404
 
 
+def test_summary_lists_registered_line_windows(handler):
+    payload = handler.get("/api/summary").json()
+    lines = handler.get("/api/plan").json()["return_windows"]["lines"]
+    assert set(payload["return_windows"]) == set(lines)
+    for group, line in payload["return_windows"].items():
+        assert line["accepted"] == lines[group]["accepted"]
+        assert line["radius"] == lines[group]["radius"]
+
+
 def test_invalid_quota_and_unknown_schema_return_422(handler):
     assert handler.get("/api/plan?capacity=-1").status_code == 422
     assert handler.post("/api/plan", json={"capacity": "4"}).status_code == 422
